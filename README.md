@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/cabecera.jpg" alt="Memoria compartida para Claude Code" width="100%">
+  <img src="https://raw.githubusercontent.com/ironcatan/memoria-compartida/main/docs/img/cabecera.jpg" alt="Memoria compartida para Claude Code" width="100%">
 </p>
 
 # memoria-compartida
