@@ -9,8 +9,16 @@ convenciones) se guarda como nota y vuelve a estar disponible en las sesiones si
 
 **Sin ningún modelo aparte**: quien decide qué guardar es el propio agente de Claude Code, por MCP.
 
-Este repositorio contiene el **plugin de Claude Code**. El servidor que guarda las notas se ejecuta aparte: en tu
-equipo con Docker (modo local) o en un servidor de tu equipo (modo equipo).
+Hacen falta dos cosas: este **plugin**, que se instala en Claude Code, y un **servidor** que guarda las notas.
+Eliges dónde corre el servidor:
+
+| | Modo local | Modo equipo |
+|---|---|---|
+| Servidor | Un contenedor Docker en tu máquina | Uno compartido que administra alguien de tu equipo |
+| Quién ve las notas | Solo tú | Todos los compañeros con acceso |
+| Qué necesitas | Docker | La URL del servidor y tu token personal |
+
+Los pasos son tres: instalar el plugin, conectar con el servidor y activar la memoria en cada proyecto.
 
 ## Requisitos
 
@@ -25,9 +33,9 @@ claude plugin marketplace add ironcatan/memoria-compartida
 claude plugin install memoria@memoria-compartida
 ```
 
-## 2. Elige dónde se guardan las notas
+## 2. Conecta con el servidor
 
-### Modo local (tu equipo)
+### Opción A: modo local
 
 Arranca el servidor; escucha solo en tu máquina y guarda las notas en un volumen de Docker:
 
@@ -37,20 +45,25 @@ docker run -d --name memoria --restart unless-stopped \
   ghcr.io/ironcatan/memoria-compartida
 ```
 
-En el primer arranque crea un token y lo deja en un archivo. Cópialo y bórralo:
+En el primer arranque crea tu token y lo deja en un archivo. Muéstralo y cópialo:
 
 ```bash
 docker exec memoria cat /data/token-inicial.txt
+```
+
+En Claude Code, ejecuta `/plugin configure memoria@memoria-compartida`. La URL ya viene puesta
+(`http://127.0.0.1:8787`); pega el token. Después borra el archivo:
+
+```bash
 docker exec memoria rm /data/token-inicial.txt
 ```
 
-En Claude Code, `/plugin configure memoria@memoria-compartida`: la URL ya viene puesta (`http://127.0.0.1:8787`);
-pega el token.
+### Opción B: modo equipo
 
-### Modo equipo (servidor compartido)
+Quien administra el servidor de tu equipo te da su **URL** y tu **token personal**. En Claude Code, ejecuta
+`/plugin configure memoria@memoria-compartida` y pon los dos.
 
-Quien administra el servidor de tu equipo te da su **URL** y tu **token personal**. Ponlos en
-`/plugin configure memoria@memoria-compartida`. El token se guarda en el almacén seguro del sistema.
+En ambos modos el token se guarda en el almacén seguro del sistema, no en un archivo del proyecto.
 
 ## 3. Activa la memoria en cada proyecto
 
@@ -60,9 +73,14 @@ Dentro del proyecto, en Claude Code:
 /memoria:activar
 ```
 
-Crea un `.memoria.json` (`{"proyecto": "host/ruta"}`, sacado del remoto `origin`). Súbelo al repositorio para que
-tus compañeros usen la misma memoria y reinicia Claude Code. Un proyecto sin ese archivo no usa la memoria: ni se lee
-ni se escribe nada.
+Crea un archivo `.memoria.json` con el identificador del proyecto, sacado del remoto `origin` de git. Después:
+
+1. Súbelo al repositorio, para que tus compañeros usen la misma memoria.
+2. Reinicia Claude Code en ese proyecto.
+
+Un proyecto sin ese archivo no usa la memoria: ni se lee ni se escribe nada. Para dejar de usarla, bórralo.
+
+Para comprobar que funciona, pide al agente «lista la memoria del proyecto».
 
 ## Cómo funciona
 
