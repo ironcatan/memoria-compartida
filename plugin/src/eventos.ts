@@ -1,8 +1,10 @@
 import { ErrorHttp, pedirContexto } from './cliente.ts';
 import type { Config } from './config.ts';
 import { describirError, registrar } from './log.ts';
-import { buscarMemoria } from './proyecto.ts';
-import { AVISO_GUARDAR, contextoInicio } from './protocolo.ts';
+import { fileURLToPath } from 'node:url';
+import { buscarMemoria, idDeRemoto, raizGit } from './proyecto.ts';
+import { AVISO_GUARDAR, contextoInicio, sugerirActivar } from './protocolo.ts';
+import { estaRechazado } from './rechazados.ts';
 import { ENTRE_AVISOS_MS, guardarSesion, leerSesion, limpiarSesionesViejas, momentoDeAviso, puedeAvisar } from './sesion.ts';
 
 export type Evento = 'SessionStart' | 'UserPromptSubmit';
@@ -35,16 +37,32 @@ function host(cfg: Config): string {
   }
 }
 
+const SCRIPT_ACTIVAR = fileURLToPath(new URL('./activar.ts', import.meta.url));
+
+/**
+ * Proyecto sin `.memoria.json`: si es un repositorio con remoto `origin` y el usuario no lo ha
+ * rechazado antes, pide al agente que le pregunte si quiere activar la memoria. Nunca escribe nada.
+ */
+async function sugerencia(cwd: string, cfg: Config): Promise<string | null> {
+  const raiz = await raizGit(cwd);
+  if (!raiz || (await estaRechazado(cfg.dirEstado, raiz))) return null;
+  const id = await idDeRemoto(raiz);
+  if (!id) return null;
+  // El estado va explícito: el Bash del agente no tiene las variables del hook.
+  const comando = `MEMORIA_DIR_ESTADO=${JSON.stringify(cfg.dirEstado)} node ${JSON.stringify(SCRIPT_ACTIVAR)}`;
+  return JSON.stringify(contexto('SessionStart', sugerirActivar(id, comando)));
+}
+
 /**
  * Atiende un evento del hook y devuelve el JSON que se escribe en stdout (contexto para el
  * agente o aviso para el usuario), o null si no hay nada que decir. Sin `.memoria.json` el
- * proyecto no usa la memoria y no se toca ni el disco ni la red. Los fallos de red o de disco se
+ * proyecto no usa la memoria: ni disco ni red, solo (al empezar) la sugerencia de activarla. Los fallos de red o de disco se
  * registran y se tragan: el hook nunca debe frenar a Claude Code.
  */
 export async function atender(entrada: EntradaHook, cfg: Config | null, ahora: number = Date.now()): Promise<string | null> {
   const { session_id: sesion, cwd, hook_event_name: evento } = entrada;
   const memoria = await buscarMemoria(cwd);
-  if (!memoria) return null;
+  if (!memoria) return evento === 'SessionStart' && cfg ? sugerencia(cwd, cfg) : null;
   const { proyecto } = memoria;
   if (!proyecto || !cfg) {
     // Mal instalado: se dice una vez por sesión, al usuario, y no se gasta contexto del agente.

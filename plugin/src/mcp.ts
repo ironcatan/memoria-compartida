@@ -20,7 +20,21 @@ async function main(): Promise<void> {
     const motivo = !memoria ? 'el proyecto no tiene .memoria.json' : !memoria.proyecto ? '.memoria.json no es válido' : 'falta el token del plugin';
     process.stderr.write(`memoria: sin herramientas (${motivo})\n`);
   }
-  const proxy = crearProxy(destino, { notificar: escribir });
+  const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  let proxy = crearProxy(destino, { notificar: escribir });
+  // Con token pero sin `.memoria.json`, se espera a que se active el proyecto (`/memoria:activar`):
+  // al aparecer el archivo se pasa al proxy real y se avisa a Claude Code, sin reiniciarlo.
+  if (cfg && !memoria) {
+    const espera = setInterval(async () => {
+      const ahora = await buscarMemoria(dir).catch(() => null);
+      if (!ahora?.proyecto) return;
+      clearInterval(espera);
+      proxy = crearProxy({ cfg, proyecto: ahora.proyecto }, { notificar: escribir });
+      escribir({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    }, Number(process.env.MEMORIA_VIGILAR_MS) || 3000);
+    // No debe mantener vivo el proceso cuando Claude Code cierra la conexión.
+    espera.unref();
+  }
 
   const pendientes = new Set<Promise<void>>();
   const lineas = createInterface({ input: process.stdin, crlfDelay: Infinity });

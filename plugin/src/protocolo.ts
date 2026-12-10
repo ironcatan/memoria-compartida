@@ -38,3 +38,17 @@ export function contextoInicio(notas: EntradaIndice[] | null): string {
   else indice = notas.map(lineaIndice).join('\n');
   return `${PROTOCOLO}\n\n${cabecera}\n${indice}`;
 }
+
+/**
+ * Sugerencia de `SessionStart` en un repositorio con remoto donde la memoria aún no está activada:
+ * el agente pregunta al usuario y, según responda, ejecuta el script de activar o el de rechazar.
+ */
+export function sugerirActivar(id: string, comando: string): string {
+  return `## Memoria compartida: este proyecto aún no la usa
+
+Este repositorio («${enLinea(id, 200)}») no tiene .memoria.json, así que la memoria compartida del equipo está desactivada aquí. En tu primera respuesta, antes de nada, pregunta al usuario si quiere activarla (crea .memoria.json en la raíz del repositorio; conviene subirlo al repositorio para que lo use todo el equipo). Hazlo una sola vez y sin insistir.
+
+- Si dice que sí: ejecuta \`${comando} --agente\`, cuéntale el resultado y sigue el protocolo que imprime. Las herramientas de memoria aparecen solas en unos segundos (cárgalas con ToolSearch si salen diferidas); no hace falta reiniciar.
+- Si dice que no, o que no quiere que se lo vuelvas a preguntar: ejecuta \`${comando} --no\` y no vuelvas a mencionarlo.
+- Si el usuario no contesta o cambia de tema, no hagas nada más.`;
+}

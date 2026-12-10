@@ -1,6 +1,6 @@
 {
   "name": "memoria",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "description": "Memoria compartida del proyecto entre compañeros: el agente guarda y recupera decisiones, convenciones y causas raíz en el servidor del equipo.",
   "author": { "name": "Manuel Arroyo" },
   "userConfig": {

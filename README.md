@@ -67,7 +67,7 @@ En ambos modos el token se guarda en el almacén seguro del sistema, no en un ar
 
 ## 3. Activa la memoria en cada proyecto
 
-Dentro del proyecto, en Claude Code:
+Al abrir Claude Code en un repositorio con remoto `origin` que aún no la usa, el agente te pregunta si quieres activarla; si contestas que sí, lo hace él. Con «no» no vuelve a preguntar en ese proyecto. También puedes hacerlo a mano, dentro del proyecto:
 
 ```
 /memoria:activar
@@ -76,7 +76,7 @@ Dentro del proyecto, en Claude Code:
 Crea un archivo `.memoria.json` con el identificador del proyecto, sacado del remoto `origin` de git. Después:
 
 1. Súbelo al repositorio, para que tus compañeros usen la misma memoria.
-2. Reinicia Claude Code en ese proyecto.
+2. Las herramientas de memoria aparecen solas en unos segundos; no hace falta reiniciar Claude Code.
 
 Un proyecto sin ese archivo no usa la memoria: ni se lee ni se escribe nada. Para dejar de usarla, bórralo.
 
@@ -120,7 +120,7 @@ docker pull ghcr.io/ironcatan/memoria-compartida   # modo local: después, recre
 | «falta tu token» al empezar | El plugin está sin configurar: `/plugin configure memoria@memoria-compartida`. |
 | «el servidor rechaza tu token» | Token mal copiado o revocado. En modo local, si lo has perdido, recrea el contenedor añadiendo `-e MEMORIA_TOKENS=yo:$(openssl rand -hex 24)` y usa ese token; las notas se conservan. |
 | «el servidor no responde» | En modo local, `docker ps` y `docker start memoria`. El plugin reintenta solo cada 30 s. |
-| No pasa nada en un proyecto | Falta el `.memoria.json` (`/memoria:activar`) o no has reiniciado Claude Code. |
+| No pasa nada en un proyecto | Falta el `.memoria.json` (`/memoria:activar`) o hay que reiniciar Claude Code tras configurar el plugin (URL o token). |
 | El hook no hace nada | `node -v` debe ser 24 o posterior. |
 
 ## Límites que conviene conocer

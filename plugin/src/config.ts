@@ -10,6 +10,11 @@ export interface Config {
 /** URL por defecto: la misma que declara `userConfig.url` en el manifiesto del plugin. */
 export const URL_POR_DEFECTO = 'http://127.0.0.1:8787';
 
+/** Carpeta donde el plugin guarda su estado (sesiones, registro, proyectos rechazados). */
+export function dirEstado(env: NodeJS.ProcessEnv, home: string = homedir()): string {
+  return env.MEMORIA_DIR_ESTADO?.trim() || env.CLAUDE_PLUGIN_DATA?.trim() || join(home, '.local', 'state', 'memoria');
+}
+
 /**
  * Configuración del plugin. Sale de las opciones que Claude Code pide al activarlo
  * (`CLAUDE_PLUGIN_OPTION_URL` y `CLAUDE_PLUGIN_OPTION_TOKEN`; el token vive en el almacén seguro
@@ -29,6 +34,6 @@ export function cargarConfig(env: NodeJS.ProcessEnv, home: string = homedir()): 
   return {
     url: valor('MEMORIA_URL', 'CLAUDE_PLUGIN_OPTION_URL') ?? URL_POR_DEFECTO,
     token,
-    dirEstado: valor('MEMORIA_DIR_ESTADO', 'CLAUDE_PLUGIN_DATA') ?? join(home, '.local', 'state', 'memoria'),
+    dirEstado: dirEstado(env, home),
   };
 }
