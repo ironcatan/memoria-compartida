@@ -1,0 +1,15 @@
+{
+  "name": "memoria-compartida",
+  "owner": { "name": "Manuel Arroyo" },
+  "metadata": {
+    "description": "Memoria por proyecto compartida entre compañeros para Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "memoria",
+      "source": "./plugin",
+      "description": "Memoria compartida del proyecto entre compañeros: el agente guarda y recupera decisiones, convenciones y causas raíz en el servidor del equipo.",
+      "category": "productivity"
+    }
+  ]
+}

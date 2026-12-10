@@ -1,0 +1,30 @@
+{
+  "name": "memoria",
+  "version": "0.3.0",
+  "description": "Memoria compartida del proyecto entre compañeros: el agente guarda y recupera decisiones, convenciones y causas raíz en el servidor del equipo.",
+  "author": { "name": "Manuel Arroyo" },
+  "userConfig": {
+    "url": {
+      "type": "string",
+      "title": "URL del servidor de memoria",
+      "description": "Dirección del servidor de memoria compartida de tu equipo.",
+      "default": "http://127.0.0.1:8787"
+    },
+    "token": {
+      "type": "string",
+      "title": "Token personal",
+      "description": "Tu token del servidor de memoria (te lo da quien lo administra). Se guarda en el almacén seguro del sistema.",
+      "sensitive": true
+    }
+  },
+  "mcpServers": {
+    "memoria": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/src/mcp.ts"],
+      "env": {
+        "CLAUDE_PLUGIN_OPTION_URL": "${user_config.url}",
+        "CLAUDE_PLUGIN_OPTION_TOKEN": "${user_config.token}"
+      }
+    }
+  }
+}
