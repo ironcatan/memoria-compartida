@@ -1,5 +1,5 @@
 import { destino as urlDe } from './cliente.ts';
-import type { Config } from './config.ts';
+import type { ConfigRemota } from './config.ts';
 
 /** Una llamada a una herramienta puede tardar más que el hook, pero no para siempre. */
 const TIMEOUT_MS = 30_000;
@@ -13,26 +13,26 @@ const SALUDO = new Set(['initialize', 'server/discover', 'tools/list', 'ping']);
 const ERROR_SERVIDOR = -32000;
 const METODO_DESCONOCIDO = -32601;
 
-type Id = string | number;
+export type Id = string | number;
 
-interface Peticion {
+export interface Peticion {
   id: Id;
   method: string;
   params?: unknown;
 }
 
-const esObjeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+export const esObjeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** Peticiones (mensajes con `id` y `method`) de un mensaje JSON-RPC o de un lote. */
-function peticiones(mensaje: unknown): Peticion[] {
+export function peticiones(mensaje: unknown): Peticion[] {
   const lista = Array.isArray(mensaje) ? mensaje : [mensaje];
   return lista.filter(
     (m): m is Peticion => esObjeto(m) && typeof m.method === 'string' && (typeof m.id === 'string' || typeof m.id === 'number'),
   );
 }
 
-const fallo = (id: Id, code: number, message: string): unknown => ({ jsonrpc: '2.0', id, error: { code, message } });
-const exito = (id: Id, result: unknown): unknown => ({ jsonrpc: '2.0', id, result });
+export const fallo = (id: Id, code: number, message: string): unknown => ({ jsonrpc: '2.0', id, error: { code, message } });
+export const exito = (id: Id, result: unknown): unknown => ({ jsonrpc: '2.0', id, result });
 
 /** Mensajes JSON de una respuesta `text/event-stream`: los `data:` de cada evento. */
 function mensajesDeSse(texto: string): unknown[] {
@@ -49,7 +49,7 @@ function mensajesDeSse(texto: string): unknown[] {
 }
 
 export interface Destino {
-  cfg: Config;
+  cfg: ConfigRemota;
   proyecto: string;
 }
 
@@ -160,7 +160,7 @@ export function crearProxy(destino: Destino | null, opciones: Opciones = {}): Pr
 }
 
 /** Respuestas del proxy sin servidor: se conecta sin errores y no ofrece herramientas. */
-function apagado(p: Peticion): unknown {
+export function apagado(p: Peticion): unknown {
   if (p.method === 'initialize') {
     const pedida = esObjeto(p.params) ? p.params.protocolVersion : undefined;
     return exito(p.id, {

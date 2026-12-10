@@ -1,39 +1,79 @@
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 
-export interface Config {
+/** Memoria en el servidor del equipo. */
+export interface ConfigRemota {
+  modo: 'remoto';
   url: string;
   token: string;
   dirEstado: string;
 }
 
+/** Memoria solo en este equipo: un archivo SQLite que el propio plugin abre, sin servidor ni token. */
+export interface ConfigLocal {
+  modo: 'local';
+  /** Ruta de la base. */
+  db: string;
+  /** Autor con el que se firman las notas. */
+  autor: string;
+  dirEstado: string;
+}
+
+export type Config = ConfigRemota | ConfigLocal;
+
 /** URL por defecto: la misma que declara `userConfig.url` en el manifiesto del plugin. */
 export const URL_POR_DEFECTO = 'http://127.0.0.1:8787';
 
+/** Valor de una variable; vacía o sin sustituir (`${user_config.x}` si la opción no existe) cuenta como ausente. */
+function leer(env: NodeJS.ProcessEnv, ...claves: string[]): string | undefined {
+  for (const c of claves) {
+    const v = env[c]?.trim();
+    if (v && !v.startsWith('${')) return v;
+  }
+  return undefined;
+}
+
 /** Carpeta donde el plugin guarda su estado (sesiones, registro, proyectos rechazados). */
 export function dirEstado(env: NodeJS.ProcessEnv, home: string = homedir()): string {
-  return env.MEMORIA_DIR_ESTADO?.trim() || env.CLAUDE_PLUGIN_DATA?.trim() || join(home, '.local', 'state', 'memoria');
+  return leer(env, 'MEMORIA_DIR_ESTADO', 'CLAUDE_PLUGIN_DATA') ?? join(home, '.local', 'state', 'memoria');
+}
+
+/**
+ * Base del modo local. Fuera de la carpeta de datos del plugin a propósito: esa se borra al
+ * desinstalarlo, y el hook y el servidor MCP tienen que dar con la misma ruta. No es
+ * `~/.local/share/memoria`: la instalación manual antigua dejaba ahí un enlace al código.
+ */
+export function rutaDbLocal(env: NodeJS.ProcessEnv, home: string = homedir()): string {
+  return leer(env, 'MEMORIA_DB') ?? join(home, '.local', 'share', 'memoria-compartida', 'memoria.db');
+}
+
+/** Nombre de la persona en este equipo, para firmar las notas locales. */
+function autorLocal(env: NodeJS.ProcessEnv): string {
+  let nombre = leer(env, 'MEMORIA_AUTOR');
+  if (!nombre) {
+    try {
+      nombre = userInfo().username;
+    } catch {
+      nombre = undefined;
+    }
+  }
+  const limpio = (nombre ?? '').replace(/[^\p{L}\p{N}._-]+/gu, '').slice(0, 50);
+  return limpio || 'local';
 }
 
 /**
  * Configuración del plugin. Sale de las opciones que Claude Code pide al activarlo
  * (`CLAUDE_PLUGIN_OPTION_URL` y `CLAUDE_PLUGIN_OPTION_TOKEN`; el token vive en el almacén seguro
  * del sistema). `MEMORIA_URL` y `MEMORIA_TOKEN` en el entorno mandan sobre ellas (pruebas y usos
- * sin interfaz). `null` si falta el token. `home` solo se cambia en las pruebas.
+ * sin interfaz). Con token, la memoria está en el servidor; sin token y sin URL propia (vacía o
+ * la de por defecto), en una base local. `null` si hay una URL propia pero falta el token.
+ * `home` solo se cambia en las pruebas.
  */
 export function cargarConfig(env: NodeJS.ProcessEnv, home: string = homedir()): Config | null {
-  const valor = (...claves: string[]): string | undefined => {
-    for (const c of claves) {
-      const v = env[c]?.trim();
-      if (v) return v;
-    }
-    return undefined;
-  };
-  const token = valor('MEMORIA_TOKEN', 'CLAUDE_PLUGIN_OPTION_TOKEN');
-  if (!token) return null;
-  return {
-    url: valor('MEMORIA_URL', 'CLAUDE_PLUGIN_OPTION_URL') ?? URL_POR_DEFECTO,
-    token,
-    dirEstado: dirEstado(env, home),
-  };
+  const estado = dirEstado(env, home);
+  const url = leer(env, 'MEMORIA_URL', 'CLAUDE_PLUGIN_OPTION_URL');
+  const token = leer(env, 'MEMORIA_TOKEN', 'CLAUDE_PLUGIN_OPTION_TOKEN');
+  if (token) return { modo: 'remoto', url: url ?? URL_POR_DEFECTO, token, dirEstado: estado };
+  if (url && url.replace(/\/+$/, '') !== URL_POR_DEFECTO) return null;
+  return { modo: 'local', db: rutaDbLocal(env, home), autor: autorLocal(env), dirEstado: estado };
 }

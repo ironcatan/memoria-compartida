@@ -26,14 +26,15 @@ const contexto = (evento: Evento, texto: string): Record<string, unknown> => ({
 const aviso = (texto: string): Record<string, unknown> => ({ systemMessage: `Memoria compartida: ${texto}` });
 
 const SIN_CONFIGURAR =
-  'este proyecto la usa, pero falta tu token. Configura el plugin con /plugin (opciones de «memoria») y reinicia la sesión.';
+  'este proyecto la usa y hay un servidor configurado, pero falta tu token. Configúralo con /plugin (opciones de «memoria») y reinicia la sesión; para guardar las notas solo en tu equipo, deja la URL vacía.';
 
-/** Solo el host: la URL completa podría llevar credenciales. */
-function host(cfg: Config): string {
+/** Dónde está la memoria, para los avisos. Del servidor solo el host: la URL completa podría llevar credenciales. */
+function donde(cfg: Config): string {
+  if (cfg.modo === 'local') return 'la memoria local';
   try {
-    return new URL(cfg.url).host;
+    return `el servidor ${new URL(cfg.url).host}`;
   } catch {
-    return 'la URL configurada (no es válida)';
+    return 'el servidor (la URL configurada no es válida)';
   }
 }
 
@@ -84,10 +85,10 @@ export async function atender(entrada: EntradaHook, cfg: Config | null, ahora: n
       await registrar(cfg.dirEstado, evento, sesion, 'error', describirError(e));
       // Con el token rechazado las herramientas tampoco van a funcionar: sobra el protocolo.
       if (e instanceof ErrorHttp && (e.estado === 401 || e.estado === 403)) {
-        return JSON.stringify(aviso(`el servidor ${host(cfg)} rechaza tu token. Revísalo en /plugin (opciones de «memoria»).`));
+        return JSON.stringify(aviso(`${donde(cfg)} rechaza tu token. Revísalo en /plugin (opciones de «memoria»).`));
       }
-      const motivo = e instanceof ErrorHttp ? `respondió HTTP ${e.estado}` : 'no responde';
-      return JSON.stringify({ ...aviso(`el servidor ${host(cfg)} ${motivo}.`), ...contexto(evento, contextoInicio(null)) });
+      const motivo = e instanceof ErrorHttp ? `respondió HTTP ${e.estado}` : cfg.modo === 'local' ? 'no se pudo abrir' : 'no responde';
+      return JSON.stringify({ ...aviso(`${donde(cfg)} ${motivo}.`), ...contexto(evento, contextoInicio(null)) });
     }
   }
 

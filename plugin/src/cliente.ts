@@ -1,4 +1,5 @@
-import type { Config } from './config.ts';
+import type { Config, ConfigRemota } from './config.ts';
+import { abrirLocal } from './local.ts';
 
 /** El hook corre en primer plano antes de cada prompt: no puede esperar mucho a la red. */
 const TIMEOUT_MS = 3_000;
@@ -29,7 +30,7 @@ export class ErrorHttp extends Error {
 }
 
 /** URL de `ruta` (relativa) en el servidor de memoria. */
-export function destino(cfg: Config, ruta: string): URL {
+export function destino(cfg: ConfigRemota, ruta: string): URL {
   return new URL(ruta, cfg.url.endsWith('/') ? cfg.url : `${cfg.url}/`);
 }
 
@@ -41,9 +42,20 @@ const esEntrada = (n: unknown): n is EntradaIndice =>
 /**
  * Índice compacto del proyecto (hasta `limite` notas, sin cuerpos) y la última escritura del
  * autor. Al servidor solo llegan el proyecto y el límite. Lanza `ErrorHttp` si la respuesta no
- * es 2xx.
+ * es 2xx. En modo local se lee directamente de la base.
  */
 export async function pedirContexto(cfg: Config, proyecto: string, limite: number): Promise<Contexto> {
+  if (cfg.modo === 'local') {
+    const db = abrirLocal(cfg);
+    try {
+      return {
+        notas: db.listar(proyecto, limite).map(({ id, tipo, titulo, autor, actualizada }) => ({ id, tipo, titulo, autor, actualizada })),
+        ultimaEscritura: db.ultimaEscritura(proyecto, cfg.autor),
+      };
+    } finally {
+      db.cerrar();
+    }
+  }
   const r = await fetch(destino(cfg, 'api/contexto'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.token}` },

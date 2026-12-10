@@ -1,19 +1,19 @@
 {
   "name": "memoria",
-  "version": "0.3.2",
-  "description": "Memoria compartida del proyecto entre compañeros: el agente guarda y recupera decisiones, convenciones y causas raíz en el servidor del equipo.",
+  "version": "0.4.0",
+  "description": "Memoria compartida del proyecto: el agente guarda y recupera decisiones, convenciones y causas raíz, en el servidor del equipo o, sin servidor, solo en tu equipo.",
   "author": { "name": "Manuel Arroyo" },
   "userConfig": {
     "url": {
       "type": "string",
       "title": "URL del servidor de memoria",
-      "description": "Dirección del servidor de memoria compartida de tu equipo.",
+      "description": "Dirección del servidor de memoria de tu equipo. Para guardar las notas solo en tu equipo, sin servidor, déjala como viene (o vacía) y no pongas token.",
       "default": "http://127.0.0.1:8787"
     },
     "token": {
       "type": "string",
       "title": "Token personal",
-      "description": "Tu token del servidor de memoria (te lo da quien lo administra). Se guarda en el almacén seguro del sistema.",
+      "description": "Tu token del servidor de memoria (te lo da quien lo administra). Se guarda en el almacén seguro del sistema. Déjalo vacío para usar la memoria solo en tu equipo.",
       "sensitive": true
     }
   },
