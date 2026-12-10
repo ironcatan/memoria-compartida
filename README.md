@@ -111,3 +111,7 @@ docker pull ghcr.io/ironcatan/memoria-compartida   # modo local: después, recre
   grupo de confianza.
 - Fuera de tu máquina, el servidor debe ir detrás de HTTPS: el token viaja en una cabecera.
 - Tras 20 intentos con un token incorrecto desde una misma dirección, el servidor la rechaza durante 15 minutos.
+
+## Licencia
+
+[MIT](LICENSE). Cubre el contenido de este repositorio (el plugin).
