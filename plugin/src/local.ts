@@ -16,7 +16,7 @@ import {
   noExiste,
   type ResultadoHerramienta,
 } from './herramientas.ts';
-import { MAX_CONSULTA, MAX_CUERPO, MAX_ID, MAX_LIMITE, MAX_TITULO, TIPOS } from './limites.ts';
+import { MAX_CONSULTA, MAX_CUERPO, MAX_ID, MAX_LIMITE, MAX_MODELO, MAX_TITULO, TIPOS } from './limites.ts';
 import { apagado, esObjeto, exito, fallo as falloRpc, peticiones, type Peticion, type Proxy } from './proxy.ts';
 
 const PARAMETROS_INVALIDOS = -32602;
@@ -53,6 +53,7 @@ export const HERRAMIENTAS = [
         tipo: { type: 'string', enum: TIPOS, description: PARAMETROS.tipo },
         titulo: texto(PARAMETROS.titulo, MAX_TITULO),
         cuerpo: texto(PARAMETROS.cuerpo, MAX_CUERPO),
+        modelo: texto(PARAMETROS.modelo, MAX_MODELO),
       },
       ['tipo', 'titulo', 'cuerpo'],
     ),
@@ -107,7 +108,8 @@ function llamar(db: Db, proyecto: string, autor: string, nombre: string, args: R
       }
       const titulo = cadena(args, 'titulo', MAX_TITULO, false);
       const cuerpo = cadena(args, 'cuerpo', MAX_CUERPO, false);
-      return comoTexto({ id: db.crear({ proyecto, tipo: tipo as TipoNota, titulo, cuerpo, sesionOrigen: null, autor }).id });
+      const modelo = cadena(args, 'modelo', MAX_MODELO, true);
+      return comoTexto({ id: db.crear({ proyecto, tipo: tipo as TipoNota, titulo, cuerpo, sesionOrigen: null, autor, modelo }).id });
     }
     case 'memoria_actualizar': {
       const nota = cadena(args, 'id', MAX_ID, false);

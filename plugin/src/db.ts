@@ -13,6 +13,8 @@ export interface Nota {
   cuerpo: string;
   sesionOrigen: string | null;
   autor: string;
+  /** Modelo que escribió la nota (lo indica el agente al guardar); null si no se sabe. */
+  modelo: string | null;
   creada: string;
   actualizada: string;
 }
@@ -45,7 +47,7 @@ export interface Db {
   revocarToken(id: string): boolean;
   /** Número de tokens sin revocar. */
   contarTokens(): number;
-  crear(n: Omit<Nota, 'id' | 'creada' | 'actualizada'>): Nota;
+  crear(n: Omit<Nota, 'id' | 'creada' | 'actualizada' | 'modelo'> & { modelo?: string | null }): Nota;
   actualizar(
     proyecto: string,
     id: string,
@@ -65,7 +67,7 @@ export interface Db {
 }
 
 const COLUMNAS = `n.id, n.proyecto, n.tipo, n.titulo, n.cuerpo, n.sesion_origen AS sesionOrigen,
-  n.autor, n.creada, n.actualizada`;
+  n.autor, n.modelo, n.creada, n.actualizada`;
 
 // Convierte texto libre en términos entre comillas dobles unidos por OR,
 // para no depender de la sintaxis de FTS5 (comillas, guiones, «:», «*»...).
@@ -128,6 +130,9 @@ export function abrirDb(ruta: string): Db {
       DELETE FROM notas_fts WHERE rowid = old.rowid;
     END;
   `);
+  // Bases anteriores a la columna `modelo`: se añade (nullable) si falta.
+  const columnas = db.prepare('PRAGMA table_info(notas)').all() as unknown as { name: string }[];
+  if (!columnas.some((c) => c.name === 'modelo')) db.exec('ALTER TABLE notas ADD COLUMN modelo TEXT');
 
   const obtener = (proyecto: string, id: string): Nota | null =>
     (db
@@ -194,13 +199,13 @@ export function abrirDb(ruta: string): Db {
     // Toda escritura (API, MCP o cualquier otro cliente) pasa por el filtro de secretos:
     // las notas manuales no dependen de que el cliente lo haya aplicado.
     crear(entrada) {
-      const n = { ...entrada, titulo: redactar(entrada.titulo), cuerpo: redactar(entrada.cuerpo) };
+      const n = { ...entrada, modelo: entrada.modelo ?? null, titulo: redactar(entrada.titulo), cuerpo: redactar(entrada.cuerpo) };
       const ahora = new Date().toISOString();
       const id = randomUUID();
       db.prepare(
-        `INSERT INTO notas (id, proyecto, tipo, titulo, cuerpo, sesion_origen, autor, creada, actualizada)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(id, n.proyecto, n.tipo, n.titulo, n.cuerpo, n.sesionOrigen, n.autor, ahora, ahora);
+        `INSERT INTO notas (id, proyecto, tipo, titulo, cuerpo, sesion_origen, autor, modelo, creada, actualizada)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(id, n.proyecto, n.tipo, n.titulo, n.cuerpo, n.sesionOrigen, n.autor, n.modelo, ahora, ahora);
       return { ...n, id, creada: ahora, actualizada: ahora };
     },
 

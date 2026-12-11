@@ -3,6 +3,7 @@
 export const MAX_TITULO = 200;
 export const MAX_CUERPO = 4000;
 export const MAX_SESION = 200;
+export const MAX_MODELO = 100;
 export const MAX_OPERACIONES = 50;
 export const MAX_CONSULTA = 1000;
 /** Términos de una búsqueda: los mismos topes que aplica la base al sanear la consulta. */

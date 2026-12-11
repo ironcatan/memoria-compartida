@@ -90,7 +90,7 @@ Para comprobar que funciona, pide al agente «lista la memoria del proyecto».
 | `memoria_buscar` | Búsqueda de texto completo; devuelve un índice compacto. |
 | `memoria_listar` | Lista las notas del proyecto. |
 | `memoria_obtener` | Contenido completo de una nota. |
-| `memoria_guardar` | Crea una nota. |
+| `memoria_guardar` | Crea una nota (el agente indica el modelo que la escribe; la web lo muestra). |
 | `memoria_actualizar` | Corrige una nota existente en vez de duplicarla. |
 | `memoria_borrar` | Borra una nota. |
 

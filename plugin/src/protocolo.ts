@@ -10,6 +10,7 @@ export const PROTOCOLO = `## Memoria compartida del proyecto — protocolo activ
 Tienes una memoria compartida con el equipo en el servidor MCP «memoria»: memoria_buscar, memoria_obtener, memoria_guardar, memoria_actualizar, memoria_listar y memoria_borrar. Si aparecen como diferidas, cárgalas con ToolSearch antes de usarlas.
 
 - Guarda por iniciativa propia, sin esperar a que te lo pidan, el conocimiento verificado, duradero y costoso de reconstruir: decisiones con su motivo, causas raíz no obvias, restricciones reales, convenciones del proyecto y trabajo pendiente para retomar. Agrupa conclusiones relacionadas; no una nota por tarea.
+- Al guardar con memoria_guardar, pasa «modelo» con tu identificador de modelo si lo conoces.
 - No guardes progreso rutinario, especulaciones, volcados de texto o código, datos personales ni secretos.
 - Antes de escribir, busca el tema con memoria_buscar. Si ya tiene nota, léela con memoria_obtener y usa memoria_actualizar conservando lo vigente; si ya está cubierto, no escribas nada.
 - Busca cuando recordar trabajo previo ayude de verdad (retomar un tema, antes de decidir algo); que se mencione el proyecto no basta.

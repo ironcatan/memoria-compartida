@@ -35,6 +35,7 @@ export const PARAMETROS = {
   cuerpo: 'Contenido de la nota (hasta 4000 caracteres).',
   tituloNuevo: 'Nuevo título (hasta 200 caracteres).',
   cuerpoNuevo: 'Nuevo cuerpo (hasta 4000 caracteres).',
+  modelo: 'Identificador del modelo que escribe la nota, tal como lo conoces (p. ej. claude-opus-4-7). Opcional: omítelo si no lo sabes.',
 } as const;
 
 export interface ResultadoHerramienta {
