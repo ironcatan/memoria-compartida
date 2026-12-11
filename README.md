@@ -108,6 +108,8 @@ claude plugin update memoria@memoria-compartida
 docker pull ghcr.io/ironcatan/memoria-compartida   # solo con la opción C: después, recrea el contenedor
 ```
 
+Con el modo equipo, al empezar la sesión el plugin te avisa si tu versión es anterior a la del servidor.
+
 ## Problemas frecuentes
 
 | Síntoma | Causa y arreglo |
