@@ -87,7 +87,7 @@ Para comprobar que funciona, pide al agente «lista la memoria del proyecto».
 
 | Herramienta | Para qué |
 |---|---|
-| `memoria_buscar` | Búsqueda de texto completo; devuelve un índice compacto. |
+| `memoria_buscar` | Búsqueda de texto completo por raíz de palabra (`servidor` encuentra `servidores`, `configurar` encuentra `configuración`); devuelve un índice compacto. |
 | `memoria_listar` | Lista las notas del proyecto. |
 | `memoria_obtener` | Contenido completo de una nota. |
 | `memoria_guardar` | Crea una nota (el agente indica el modelo que la escribe; la web lo muestra). |
@@ -96,8 +96,8 @@ Para comprobar que funciona, pide al agente «lista la memoria del proyecto».
 
 ### Ver las notas en el navegador
 
-El servidor trae una página de solo lectura en `/ui` (con la opción C, <http://127.0.0.1:8787/ui>): entras con tu
-token, eliges proyecto y ves, buscas y filtras sus notas. En modo local no hay página: pide al agente que liste o
+El servidor trae una página en `/ui` (con la opción C, <http://127.0.0.1:8787/ui>): entras con tu
+token (con una casilla para recordarlo 30 días en ese navegador), eliges proyecto y ves, buscas y filtras sus notas, y puedes editarlas o borrarlas. En modo local no hay página: pide al agente que liste o
 busque en la memoria.
 
 ## Actualizar
