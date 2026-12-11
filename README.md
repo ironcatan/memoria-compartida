@@ -114,6 +114,7 @@ docker pull ghcr.io/ironcatan/memoria-compartida   # solo con la opción C: desp
 |---|---|
 | «falta tu token» al empezar | Hay una URL de servidor sin token: `/plugin configure memoria@memoria-compartida` y pon el token, o deja la URL vacía para el modo local. |
 | «el servidor rechaza tu token» | Token mal copiado o revocado. Con la opción C, si lo has perdido, recrea el contenedor añadiendo `-e MEMORIA_TOKENS=yo:$(openssl rand -hex 24)` y usa ese token; las notas se conservan. |
+| «Tu token no tiene acceso al proyecto…» | El token está limitado a otros proyectos: pide a quien administra el servidor que añada este. |
 | «el servidor no responde» | Con la opción C, `docker ps` y `docker start memoria`. El plugin reintenta solo cada 30 s. |
 | No pasa nada en un proyecto | Falta el `.memoria.json` (`/memoria:activar`) o hay que reiniciar Claude Code tras configurar el plugin (URL o token). |
 | «la memoria local no se pudo abrir» | Revisa los permisos de `~/.local/share/memoria-compartida/`. |
@@ -121,8 +122,9 @@ docker pull ghcr.io/ironcatan/memoria-compartida   # solo con la opción C: desp
 
 ## Límites que conviene conocer
 
-- Cualquier token válido de un servidor lee, escribe y borra las notas de **todos** sus proyectos: usa un servidor por
-  grupo de confianza.
+- Por defecto, un token válido lee, escribe y borra las notas de **todos** los proyectos del servidor: usa un servidor
+  por grupo de confianza. Un servidor con panel de administración puede limitar un token a proyectos concretos; la
+  imagen pública no lo incluye.
 - Fuera de tu máquina, el servidor debe ir detrás de HTTPS: el token viaja en una cabecera.
 - Tras 20 intentos con un token incorrecto desde una misma dirección, el servidor la rechaza durante 15 minutos.
 
