@@ -17,6 +17,8 @@ export interface Contexto {
   notas: EntradaIndice[];
   /** Última nota creada por el autor del token en el proyecto, o null. */
   ultimaEscritura: string | null;
+  /** Versión del plugin que recomienda el servidor (null en modo local o si no la dice). */
+  versionPlugin: string | null;
 }
 
 /** El servidor respondió, pero no con 2xx. Solo lleva el código HTTP (nunca la URL, el token ni el cuerpo). */
@@ -51,6 +53,7 @@ export async function pedirContexto(cfg: Config, proyecto: string, limite: numbe
       return {
         notas: db.listar(proyecto, limite).map(({ id, tipo, titulo, autor, actualizada }) => ({ id, tipo, titulo, autor, actualizada })),
         ultimaEscritura: db.ultimaEscritura(proyecto, cfg.autor),
+        versionPlugin: null,
       };
     } finally {
       db.cerrar();
@@ -63,9 +66,10 @@ export async function pedirContexto(cfg: Config, proyecto: string, limite: numbe
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!r.ok) throw new ErrorHttp(r.status);
-  const json = (await r.json()) as { notas?: unknown; ultimaEscritura?: unknown };
+  const json = (await r.json()) as { notas?: unknown; ultimaEscritura?: unknown; versionPlugin?: unknown };
   return {
     notas: Array.isArray(json.notas) ? json.notas.filter(esEntrada) : [],
     ultimaEscritura: typeof json.ultimaEscritura === 'string' ? json.ultimaEscritura : null,
+    versionPlugin: typeof json.versionPlugin === 'string' ? json.versionPlugin : null,
   };
 }

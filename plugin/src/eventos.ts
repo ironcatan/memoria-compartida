@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buscarMemoria, idDeRemoto, raizGit } from './proyecto.ts';
 import { AVISO_GUARDAR, contextoInicio, sugerirActivar } from './protocolo.ts';
 import { estaRechazado } from './rechazados.ts';
+import { VERSION_PLUGIN, esAnterior } from './version.ts';
 import { ENTRE_AVISOS_MS, guardarSesion, leerSesion, limpiarSesionesViejas, momentoDeAviso, puedeAvisar } from './sesion.ts';
 
 export type Evento = 'SessionStart' | 'UserPromptSubmit';
@@ -24,6 +25,9 @@ const contexto = (evento: Evento, texto: string): Record<string, unknown> => ({
 
 /** Aviso que Claude Code enseña al usuario (no entra en el contexto del agente). */
 const aviso = (texto: string): Record<string, unknown> => ({ systemMessage: `Memoria compartida: ${texto}` });
+
+const AVISO_ACTUALIZAR = (nueva: string): string =>
+  `hay una versión nueva del plugin (${nueva}; tienes la ${VERSION_PLUGIN}). Actualiza con «claude plugin marketplace update memoria-compartida» y «claude plugin update memoria@memoria-compartida», y reinicia Claude Code.`;
 
 const SIN_CONFIGURAR =
   'este proyecto la usa y hay un servidor configurado, pero falta tu token. Configúralo con /plugin (opciones de «memoria») y reinicia la sesión; para guardar las notas solo en tu equipo, deja la URL vacía.';
@@ -79,8 +83,11 @@ export async function atender(entrada: EntradaHook, cfg: Config | null, ahora: n
       await limpiarSesionesViejas(cfg.dirEstado, ahora);
     }
     try {
-      const { notas } = await pedirContexto(cfg, proyecto, NOTAS_INDICE);
-      return JSON.stringify(contexto(evento, contextoInicio(notas)));
+      const { notas, versionPlugin } = await pedirContexto(cfg, proyecto, NOTAS_INDICE);
+      const salida = contexto(evento, contextoInicio(notas));
+      // El servidor recomienda una versión más nueva: se avisa al usuario (no al agente) con cómo actualizar.
+      if (versionPlugin && esAnterior(VERSION_PLUGIN, versionPlugin)) Object.assign(salida, aviso(AVISO_ACTUALIZAR(versionPlugin)));
+      return JSON.stringify(salida);
     } catch (e) {
       await registrar(cfg.dirEstado, evento, sesion, 'error', describirError(e));
       // Con el token rechazado las herramientas tampoco van a funcionar: sobra el protocolo.
