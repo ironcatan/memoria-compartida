@@ -116,7 +116,7 @@ function llamar(db: Db, proyecto: string, autor: string, nombre: string, args: R
       const titulo = cadena(args, 'titulo', MAX_TITULO, true);
       const cuerpo = cadena(args, 'cuerpo', MAX_CUERPO, true);
       if (titulo === undefined && cuerpo === undefined) return fallo('Indica al menos titulo o cuerpo.');
-      const n = db.actualizar(proyecto, nota, { titulo, cuerpo });
+      const n = db.actualizar(proyecto, nota, { titulo, cuerpo }, autor);
       return n ? comoTexto({ id: n.id }) : noExiste(nota);
     }
     case 'memoria_borrar': {

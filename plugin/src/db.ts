@@ -33,6 +33,18 @@ export interface TokenGuardado {
   rol: Rol;
   creado: string;
   revocado: string | null;
+  /** Proyectos a los que da acceso; null = todos. Los administradores siempre tienen null. */
+  proyectos: string[] | null;
+}
+
+/** Resumen para el panel de administración. Fechas ISO; `semanas` va de la más antigua a la actual. */
+export interface Estadisticas {
+  notas: number;
+  creadasSemana: number;
+  semanas: { desde: string; notas: number }[];
+  tipos: { tipo: string; notas: number }[];
+  personas: { autor: string; creadas: number; actualizadas: number; ultimoGuardado: string | null; modelo: string | null }[];
+  proyectos: { proyecto: string; notas: number; personas: number; actualizada: string; viejas: number }[];
 }
 
 /** Huella con la que se guarda un token: son aleatorios y largos, así que basta SHA-256 (sin sal ni coste). */
@@ -40,7 +52,14 @@ export const huellaToken = (token: string): string => createHash('sha256').updat
 
 export interface Db {
   /** Crea un token aleatorio y guarda solo su huella. El token en claro solo existe en lo que devuelve. */
-  crearToken(nombre: string, rol: Rol): TokenGuardado & { token: string };
+  crearToken(nombre: string, rol: Rol, proyectos?: string[] | null): TokenGuardado & { token: string };
+  /** Cambia los proyectos de un token activo (null = todos). false si no existe o está revocado. */
+  cambiarProyectosToken(id: string, proyectos: string[] | null): boolean;
+  /** Apunta que `nombre` ha usado su token ahora. */
+  registrarUso(nombre: string): void;
+  /** Último uso de cada nombre (nombre -> fecha ISO). */
+  usos(): Map<string, string>;
+  estadisticas(ahora?: Date): Estadisticas;
   /** Dueño del token con esa huella, si existe y no está revocado. */
   tokenPorHuella(huella: string): TokenGuardado | null;
   listarTokens(): TokenGuardado[];
@@ -52,6 +71,8 @@ export interface Db {
     proyecto: string,
     id: string,
     cambios: { tipo?: TipoNota; titulo?: string; cuerpo?: string },
+    /** Quién hace el cambio (se guarda para el panel; no cambia el autor de la nota). */
+    por?: string,
   ): Nota | null;
   borrar(proyecto: string, id: string): boolean;
   obtener(proyecto: string, id: string): Nota | null;
@@ -130,41 +151,134 @@ export function abrirDb(ruta: string): Db {
       DELETE FROM notas_fts WHERE rowid = old.rowid;
     END;
   `);
-  // Bases anteriores a la columna `modelo`: se añade (nullable) si falta.
-  const columnas = db.prepare('PRAGMA table_info(notas)').all() as unknown as { name: string }[];
-  if (!columnas.some((c) => c.name === 'modelo')) db.exec('ALTER TABLE notas ADD COLUMN modelo TEXT');
+  // Bases anteriores: se añaden las columnas que falten (todas admiten null).
+  const anadir = (tabla: string, columna: string, tipo: string): void => {
+    const cols = db.prepare(`PRAGMA table_info(${tabla})`).all() as unknown as { name: string }[];
+    if (!cols.some((c) => c.name === columna)) db.exec(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${tipo}`);
+  };
+  anadir('notas', 'modelo', 'TEXT');
+  anadir('notas', 'actualizada_por', 'TEXT');
+  anadir('tokens', 'proyectos', 'TEXT');
+  db.exec('CREATE TABLE IF NOT EXISTS uso_tokens (nombre TEXT PRIMARY KEY, ultimo TEXT NOT NULL)');
 
   const obtener = (proyecto: string, id: string): Nota | null =>
     (db
       .prepare(`SELECT ${COLUMNAS} FROM notas n WHERE n.proyecto = ? AND n.id = ? AND n.borrada = 0`)
       .get(proyecto, id) as unknown as Nota | undefined) ?? null;
 
-  const COLUMNAS_TOKEN = 'id, nombre, rol, creado, revocado';
+  const COLUMNAS_TOKEN = 'id, nombre, rol, creado, revocado, proyectos';
+  const comoToken = (f: Record<string, unknown>): TokenGuardado => ({
+    ...(f as unknown as TokenGuardado),
+    proyectos: typeof f.proyectos === 'string' ? (JSON.parse(f.proyectos) as string[]) : null,
+  });
+  // Sin duplicados y en orden estable; los administradores acceden siempre a todo.
+  const normalizar = (rol: Rol, proyectos: string[] | null | undefined): string | null =>
+    rol === 'admin' || proyectos == null ? null : JSON.stringify([...new Set(proyectos)].sort());
 
   return {
-    crearToken(nombre, rol) {
+    crearToken(nombre, rol, proyectos = null) {
       const token = randomBytes(24).toString('hex');
+      const json = normalizar(rol, proyectos);
       const fila = { id: randomUUID(), nombre, rol, creado: new Date().toISOString(), revocado: null };
-      db.prepare('INSERT INTO tokens (id, nombre, huella, rol, creado) VALUES (?, ?, ?, ?, ?)').run(
+      db.prepare('INSERT INTO tokens (id, nombre, huella, rol, creado, proyectos) VALUES (?, ?, ?, ?, ?, ?)').run(
         fila.id,
         nombre,
         huellaToken(token),
         rol,
         fila.creado,
+        json,
       );
-      return { ...fila, token };
+      return { ...fila, proyectos: json === null ? null : (JSON.parse(json) as string[]), token };
+    },
+
+    cambiarProyectosToken(id, proyectos) {
+      const t = db.prepare('SELECT rol FROM tokens WHERE id = ? AND revocado IS NULL').get(id) as { rol: Rol } | undefined;
+      if (!t) return false;
+      db.prepare('UPDATE tokens SET proyectos = ? WHERE id = ?').run(normalizar(t.rol, proyectos), id);
+      return true;
     },
 
     tokenPorHuella(huella) {
-      return (
-        (db
-          .prepare(`SELECT ${COLUMNAS_TOKEN} FROM tokens WHERE huella = ? AND revocado IS NULL`)
-          .get(huella) as unknown as TokenGuardado | undefined) ?? null
-      );
+      const f = db.prepare(`SELECT ${COLUMNAS_TOKEN} FROM tokens WHERE huella = ? AND revocado IS NULL`).get(huella);
+      return f ? comoToken(f as Record<string, unknown>) : null;
     },
 
     listarTokens() {
-      return db.prepare(`SELECT ${COLUMNAS_TOKEN} FROM tokens ORDER BY creado DESC`).all() as unknown as TokenGuardado[];
+      return (db.prepare(`SELECT ${COLUMNAS_TOKEN} FROM tokens ORDER BY creado DESC`).all() as Record<string, unknown>[]).map(comoToken);
+    },
+
+    registrarUso(nombre) {
+      db.prepare(
+        'INSERT INTO uso_tokens (nombre, ultimo) VALUES (?, ?) ON CONFLICT (nombre) DO UPDATE SET ultimo = excluded.ultimo',
+      ).run(nombre, new Date().toISOString());
+    },
+
+    usos() {
+      const filas = db.prepare('SELECT nombre, ultimo FROM uso_tokens').all() as { nombre: string; ultimo: string }[];
+      return new Map(filas.map((f) => [f.nombre, f.ultimo]));
+    },
+
+    estadisticas(ahora = new Date()) {
+      const DIA = 86_400_000;
+      const hace = (dias: number) => new Date(ahora.getTime() - dias * DIA).toISOString();
+      const uno = <T>(sql: string, ...p: (string | number)[]) => db.prepare(sql).get(...p) as T;
+      const todos = <T>(sql: string, ...p: (string | number)[]) => db.prepare(sql).all(...p) as T[];
+
+      // 12 semanas que acaban hoy (la última incluye el día de hoy).
+      const inicio = new Date(ahora.getTime() - 12 * 7 * DIA + DIA);
+      inicio.setUTCHours(0, 0, 0, 0);
+      const semanas = Array.from({ length: 12 }, (_, i) => ({
+        desde: new Date(inicio.getTime() + i * 7 * DIA).toISOString(),
+        notas: 0,
+      }));
+      for (const { creada } of todos<{ creada: string }>('SELECT creada FROM notas WHERE borrada = 0 AND creada >= ?', inicio.toISOString())) {
+        const i = Math.floor((Date.parse(creada) - inicio.getTime()) / (7 * DIA));
+        if (i >= 0 && i < 12) semanas[i].notas += 1;
+      }
+
+      const personas = todos<{ autor: string; creadas: number; ultimo: string | null }>(
+        `SELECT autor, SUM(borrada = 0) AS creadas, MAX(creada) AS ultimo FROM notas GROUP BY autor`,
+      );
+      const actualizadas = new Map(
+        todos<{ por: string; n: number }>(
+          `SELECT actualizada_por AS por, COUNT(*) AS n FROM notas WHERE actualizada_por IS NOT NULL AND borrada = 0 GROUP BY actualizada_por`,
+        ).map((f) => [f.por, Number(f.n)]),
+      );
+      const ultimaActualizacion = new Map(
+        todos<{ por: string; u: string }>(
+          `SELECT actualizada_por AS por, MAX(actualizada) AS u FROM notas WHERE actualizada_por IS NOT NULL GROUP BY actualizada_por`,
+        ).map((f) => [f.por, f.u]),
+      );
+      const modelos = new Map<string, string>();
+      for (const f of todos<{ autor: string; modelo: string }>(
+        `SELECT autor, modelo FROM notas WHERE modelo IS NOT NULL AND borrada = 0
+         GROUP BY autor, modelo ORDER BY autor, COUNT(*) DESC, MAX(creada) DESC`,
+      )) {
+        if (!modelos.has(f.autor)) modelos.set(f.autor, f.modelo);
+      }
+
+      return {
+        notas: Number(uno<{ n: number }>('SELECT COUNT(*) AS n FROM notas WHERE borrada = 0').n),
+        creadasSemana: Number(uno<{ n: number }>('SELECT COUNT(*) AS n FROM notas WHERE borrada = 0 AND creada >= ?', hace(7)).n),
+        semanas,
+        tipos: todos<{ tipo: string; notas: number }>(
+          'SELECT tipo, COUNT(*) AS notas FROM notas WHERE borrada = 0 GROUP BY tipo ORDER BY notas DESC, tipo',
+        ).map((f) => ({ tipo: f.tipo, notas: Number(f.notas) })),
+        // Quien ha creado notas y quien solo ha actualizado las de otros.
+        personas: [...new Set([...personas.map((p) => p.autor), ...ultimaActualizacion.keys()])]
+          .map((autor) => {
+            const p = personas.find((x) => x.autor === autor);
+            const ultimoGuardado = [p?.ultimo, ultimaActualizacion.get(autor)].filter((x): x is string => !!x).sort().pop() ?? null;
+            return { autor, creadas: Number(p?.creadas ?? 0), actualizadas: actualizadas.get(autor) ?? 0, ultimoGuardado, modelo: modelos.get(autor) ?? null };
+          })
+          .sort((a, b) => b.creadas - a.creadas || a.autor.localeCompare(b.autor)),
+        proyectos: todos<{ proyecto: string; notas: number; personas: number; actualizada: string; viejas: number }>(
+          `SELECT proyecto, COUNT(*) AS notas, COUNT(DISTINCT autor) AS personas, MAX(actualizada) AS actualizada,
+             SUM(actualizada < ?) AS viejas
+           FROM notas WHERE borrada = 0 GROUP BY proyecto ORDER BY actualizada DESC`,
+          hace(90),
+        ).map((f) => ({ ...f, notas: Number(f.notas), personas: Number(f.personas), viejas: Number(f.viejas) })),
+      };
     },
 
     revocarToken(id) {
@@ -209,7 +323,7 @@ export function abrirDb(ruta: string): Db {
       return { ...n, id, creada: ahora, actualizada: ahora };
     },
 
-    actualizar(proyecto, id, cambios) {
+    actualizar(proyecto, id, cambios, por) {
       const actual = obtener(proyecto, id);
       if (!actual) return null;
       const tipo = cambios.tipo ?? actual.tipo;
@@ -217,9 +331,9 @@ export function abrirDb(ruta: string): Db {
       const cuerpo = cambios.cuerpo !== undefined ? redactar(cambios.cuerpo) : actual.cuerpo;
       const ahora = new Date().toISOString();
       db.prepare(
-        `UPDATE notas SET tipo = ?, titulo = ?, cuerpo = ?, actualizada = ?
+        `UPDATE notas SET tipo = ?, titulo = ?, cuerpo = ?, actualizada = ?, actualizada_por = COALESCE(?, actualizada_por)
          WHERE proyecto = ? AND id = ? AND borrada = 0`,
-      ).run(tipo, titulo, cuerpo, ahora, proyecto, id);
+      ).run(tipo, titulo, cuerpo, ahora, por ?? null, proyecto, id);
       return { ...actual, tipo, titulo, cuerpo, actualizada: ahora };
     },
 
