@@ -19,6 +19,8 @@ Solo hace falta este **plugin**. Eliges dónde se guardan las notas:
 
 Los pasos son tres: instalar el plugin, elegir el modo y activar la memoria en cada proyecto.
 
+¿Quieres una presentación breve para compartir? Descarga el [panfleto en PDF](docs/panfleto.pdf).
+
 ## Requisitos
 
 - Claude Code 2.1.275 o posterior.
