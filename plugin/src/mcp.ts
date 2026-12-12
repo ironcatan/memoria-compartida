@@ -24,7 +24,7 @@ async function main(): Promise<void> {
   const opciones: Opciones = { notificar: escribir };
   // stdout es solo para el protocolo: lo demás, a stderr (Claude Code lo guarda en sus registros).
   if (!cfg || !memoria?.proyecto) {
-    const motivo = !memoria ? 'el proyecto no tiene .memoria.json' : !memoria.proyecto ? '.memoria.json no es válido' : 'falta el token del plugin';
+    const motivo = !memoria ? 'el proyecto no tiene .memoria.json' : !memoria.proyecto ? '.memoria.json no es válido' : 'falta el token del plugin o la URL no es https';
     process.stderr.write(`memoria: sin herramientas (${motivo})\n`);
   }
   const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();

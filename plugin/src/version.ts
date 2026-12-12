@@ -1,7 +1,7 @@
 // Versión de este plugin. Debe coincidir con `.claude-plugin/plugin.json` (lo comprueba version.test.ts): el
 // manifiesto no viaja en la imagen del servidor, que solo copia `plugin/src`, y el servidor la usa como versión
 // recomendada por defecto.
-export const VERSION_PLUGIN = '0.7.0';
+export const VERSION_PLUGIN = '0.7.1';
 
 /** Partes numéricas de «X.Y.Z», o null si no tiene ese formato. */
 function partes(v: string): number[] | null {

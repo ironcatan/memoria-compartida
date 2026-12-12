@@ -1,6 +1,6 @@
 {
   "name": "memoria",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Memoria compartida del proyecto: el agente guarda y recupera decisiones, convenciones y causas raíz, en el servidor del equipo o, sin servidor, solo en tu equipo.",
   "author": { "name": "Manuel Arroyo" },
   "userConfig": {

@@ -24,6 +24,17 @@ export type Config = ConfigRemota | ConfigLocal;
 /** URL por defecto: la misma que declara `userConfig.url` en el manifiesto del plugin. */
 export const URL_POR_DEFECTO = 'http://127.0.0.1:8787';
 
+/** `http:` solo se admite hacia la propia máquina: el token viaja en una cabecera Bearer. */
+export function urlSegura(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'https:') return true;
+    return u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Valor de una variable; vacía o sin sustituir (`${user_config.x}` si la opción no existe) cuenta como ausente. */
 function leer(env: NodeJS.ProcessEnv, ...claves: string[]): string | undefined {
   for (const c of claves) {
@@ -73,7 +84,14 @@ export function cargarConfig(env: NodeJS.ProcessEnv, home: string = homedir()): 
   const estado = dirEstado(env, home);
   const url = leer(env, 'MEMORIA_URL', 'CLAUDE_PLUGIN_OPTION_URL');
   const token = leer(env, 'MEMORIA_TOKEN', 'CLAUDE_PLUGIN_OPTION_TOKEN');
-  if (token) return { modo: 'remoto', url: url ?? URL_POR_DEFECTO, token, dirEstado: estado };
+  if (token) {
+    const destino = url ?? URL_POR_DEFECTO;
+    if (!urlSegura(destino)) {
+      process.stderr.write('memoria: la URL del servidor debe ser https:// (http:// solo vale para localhost); no se envía el token.\n');
+      return null;
+    }
+    return { modo: 'remoto', url: destino, token, dirEstado: estado };
+  }
   if (url && url.replace(/\/+$/, '') !== URL_POR_DEFECTO) return null;
   return { modo: 'local', db: rutaDbLocal(env, home), autor: autorLocal(env), dirEstado: estado };
 }
